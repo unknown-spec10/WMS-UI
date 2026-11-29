@@ -1,5 +1,4 @@
 import { useState, type FormEvent } from 'react';
-import { rememberPallet } from '../api/palletCache';
 import { errorMessage, loadPallet } from '../api/service';
 import type { WarehouseLocation } from '../api/types';
 
@@ -66,16 +65,15 @@ export function LoadPalletModal({
     }
     setBusy(true);
     try {
-      const result = await loadPallet({
+      await loadPallet({
         pallet_number: form.pallet_number.trim(),
         barcode: form.barcode.trim(),
         product_name: form.product_name.trim(),
         quantity,
         destination: form.destination,
       });
-      rememberPallet(result.pallet);
       onRefresh();
-      onLoaded(result.location_code);
+      onLoaded(form.destination);
       onClose();
     } catch (caught) {
       setError(errorMessage(caught));

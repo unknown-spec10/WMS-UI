@@ -9,7 +9,6 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { rememberPallet } from '../api/palletCache';
 import { errorMessage, getDashboard } from '../api/service';
 import type { DashboardResponse } from '../api/types';
 
@@ -51,7 +50,6 @@ export function DashboardPage() {
     getDashboard()
       .then((result) => {
         if (!alive) return;
-        result.active_pallets.forEach(rememberPallet);
         setDashboard(result);
       })
       .catch((caught) => {

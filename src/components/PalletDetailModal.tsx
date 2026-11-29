@@ -1,13 +1,11 @@
 import { useEffect, useState } from 'react';
-import { forgetPallet, recallPallet, rememberPallet } from '../api/palletCache';
-import { errorMessage, getDashboard, unloadPallet } from '../api/service';
-import type { Pallet, WarehouseLocation } from '../api/types';
+import { errorMessage, unloadPallet } from '../api/service';
+import type { WarehouseLocation, WarehousePallet } from '../api/types';
 
 interface Props {
   code: string;
   location?: WarehouseLocation;
   canUnload: boolean;
-  canViewDetails: boolean;
   onClose: () => void;
   onUnloaded: (code: string) => void;
   onRefresh: () => void;
@@ -38,41 +36,31 @@ export function PalletDetailModal({
   code,
   location,
   canUnload,
-  canViewDetails,
   onClose,
   onUnloaded,
   onRefresh,
 }: Props) {
-  const [details, setDetails] = useState<Pallet | undefined>(() =>
-    recallPallet(code),
+  // Details come straight from `location.pallet` (GET /api/warehouse/). The
+  // local copy only keeps the last API value visible if a polling update reports
+  // the cell as FREE while this modal is open; it never invents data.
+  const [details, setDetails] = useState<WarehousePallet | null>(
+    () => location?.pallet ?? null,
   );
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  // Only the inspected location changing resets local state; background polls
-  // leave the modal (and any in-progress action) untouched.
+  const incomingPallet = location?.pallet;
   useEffect(() => {
-    setDetails(recallPallet(code));
-    setError(null);
-  }, [code]);
+    if (incomingPallet) setDetails(incomingPallet);
+  }, [incomingPallet]);
 
+  // Changing the inspected cell is the only thing that resets local state;
+  // background polls must not close or reset the open modal.
   useEffect(() => {
-    if (details || !canViewDetails) return;
-    let alive = true;
-    getDashboard()
-      .then((dashboard) => {
-        dashboard.active_pallets.forEach(rememberPallet);
-        if (alive) setDetails(recallPallet(code));
-      })
-      .catch(() => {
-        // Read-only roles without dashboard access simply see the limited view.
-      });
-    return () => {
-      alive = false;
-    };
-    // Intentionally runs once per inspected cell; polling must not re-fetch.
+    setDetails(location?.pallet ?? null);
+    setError(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [code, canViewDetails]);
+  }, [code]);
 
   const stale = location?.status === 'FREE';
   const unloadDisabled = stale || busy;
@@ -82,7 +70,6 @@ export function PalletDetailModal({
     setError(null);
     try {
       await unloadPallet(code);
-      forgetPallet(code);
       onUnloaded(code);
       onRefresh();
       onClose();
@@ -135,13 +122,6 @@ export function PalletDetailModal({
             >
               This pallet was unloaded in another session
             </div>
-          )}
-
-          {!details && !stale && (
-            <p className="mb-4 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-500">
-              Detailed fields are available after this pallet is loaded in your
-              session, or from the auditor dashboard.
-            </p>
           )}
 
           <dl>

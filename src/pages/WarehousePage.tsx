@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { LoadPalletModal } from '../components/LoadPalletModal';
 import { PalletDetailModal } from '../components/PalletDetailModal';
-import { recallPallet } from '../api/palletCache';
 import { useAuth } from '../context/AuthContext';
 import { useWarehousePolling } from '../hooks/useWarehousePolling';
 import type { LocationStatus, WarehouseLocation } from '../api/types';
@@ -40,7 +39,6 @@ export function WarehousePage() {
   const { data, error, loading, refresh } = useWarehousePolling();
   const { can } = useAuth();
   const canManage = can('TECHNICIAN', 'ADMIN');
-  const canViewDetails = can('AUDITOR', 'ADMIN');
   const [selection, setSelection] = useState<Selection | null>(null);
   const [banner, setBanner] = useState<string | null>(null);
 
@@ -179,10 +177,7 @@ export function WarehousePage() {
                       const code = `${column}${row}`;
                       const location = byCode.get(code);
                       const status: LocationStatus = location?.status ?? 'FREE';
-                      const preview =
-                        status === 'OCCUPIED'
-                          ? recallPallet(code)?.pallet_number
-                          : undefined;
+                      const preview = location?.pallet?.pallet_number;
                       const clickable =
                         status === 'OCCUPIED' ||
                         (status === 'FREE' && canManage);
@@ -240,7 +235,6 @@ export function WarehousePage() {
           code={selection.code}
           location={byCode.get(selection.code)}
           canUnload={canManage}
-          canViewDetails={canViewDetails}
           onClose={() => setSelection(null)}
           onUnloaded={handleUnloaded}
           onRefresh={refresh}

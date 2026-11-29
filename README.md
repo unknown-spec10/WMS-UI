@@ -92,13 +92,11 @@ feedback. All credentials come from the environment.
   is open.
 - `vercel.json` rewrites all paths to `/index.html` for SPA deep links.
 
-### Known contract limitation
+### Pallet details
 
-The locked `GET /api/warehouse/` payload reports each cell's `code`, `col`,
-`row`, `location_type` and `status` — but no pallet fields. To keep the detail
-modal honest without inventing data, pallet details are captured from the load
-response and from the auditor dashboard into a client-side cache. A technician
-inspecting a pallet loaded in another session sees the location code and a
-short explanatory note instead of fabricated values; all load/unload actions
-still work. This is the only place the UI cannot display every requested field
-from the API alone.
+`GET /api/warehouse/` embeds `pallet: null | {id, pallet_number, barcode,
+product_name, quantity, loaded_at}` on every location. The grid's occupied-cell
+previews and the detail modal render those fields directly — for every role,
+including an auditor who never visits `/dashboard`. An open modal keeps the last
+API value visible if another session unloads the cell mid-inspection, alongside
+the "unloaded in another session" banner.

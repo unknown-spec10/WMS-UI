@@ -19,6 +19,9 @@ test('warehouse changes reach another session within five seconds', async ({
   const technician = await technicianContext.newPage();
   const auditor = await auditorContext.newPage();
   const palletNumber = `PAL-SYNC-${Date.now()}`;
+  const barcode = `BC-SYNC-${Date.now()}`;
+  const productName = 'Cross Session Pallet';
+  const quantity = '4';
   let token: string | null = null;
   let code = '';
 
@@ -40,9 +43,9 @@ test('warehouse changes reach another session within five seconds', async ({
 
     await technician.getByTestId('load-pallet-button').click();
     await technician.getByTestId('pallet-number').fill(palletNumber);
-    await technician.getByTestId('barcode').fill('BC-SYNC-E2E');
-    await technician.getByTestId('product-name').fill('Cross Session Pallet');
-    await technician.getByTestId('quantity').fill('4');
+    await technician.getByTestId('barcode').fill(barcode);
+    await technician.getByTestId('product-name').fill(productName);
+    await technician.getByTestId('quantity').fill(quantity);
     await technician.getByTestId('destination').selectOption(code);
     await technician.getByTestId('submit-load').click();
     await expect(technician.getByTestId('load-pallet-modal')).toBeHidden();
@@ -52,6 +55,23 @@ test('warehouse changes reach another session within five seconds', async ({
       'OCCUPIED',
       { timeout: 5000 },
     );
+
+    // Auditor reads the exact pallet details straight from /api/warehouse/
+    // without ever visiting /dashboard.
+    await cellByCode(auditor, code).click();
+    await expect(auditor.getByTestId('pallet-detail-modal')).toBeVisible();
+    await expect(auditor.getByTestId('detail-pallet-number')).toHaveText(
+      palletNumber,
+    );
+    await expect(auditor.getByTestId('detail-barcode')).toHaveText(barcode);
+    await expect(auditor.getByTestId('detail-product-name')).toHaveText(
+      productName,
+    );
+    await expect(auditor.getByTestId('detail-quantity')).toHaveText(quantity);
+    await expect(auditor.getByTestId('detail-location')).toHaveText(code);
+    await expect(auditor.getByTestId('unload-button')).toHaveCount(0);
+    await auditor.getByTestId('close-modal').click();
+    await expect(auditor.getByTestId('pallet-detail-modal')).toBeHidden();
 
     await cellByCode(technician, code).click();
     await technician.getByTestId('unload-button').click();

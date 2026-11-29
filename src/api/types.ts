@@ -22,12 +22,23 @@ export interface WarehouseSummary {
 
 export type LocationStatus = 'FREE' | 'OCCUPIED' | 'TRANSFER';
 
+/** Nested pallet summary embedded in each GET /api/warehouse/ location. */
+export interface WarehousePallet {
+  id: number;
+  pallet_number: string;
+  barcode: string;
+  product_name: string;
+  quantity: number;
+  loaded_at: string;
+}
+
 export interface WarehouseLocation {
   code: string;
   col: string;
   row: number;
   location_type: 'STORAGE' | 'TRANSFER';
   status: LocationStatus;
+  pallet: WarehousePallet | null;
 }
 
 export interface WarehouseResponse {
