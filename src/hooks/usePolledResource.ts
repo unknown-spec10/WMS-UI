@@ -13,6 +13,7 @@ export function usePolledResource<T>(
 ) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
 
   const mountedRef = useRef(true);
   const pendingRef = useRef(0);
@@ -50,6 +51,9 @@ export function usePolledResource<T>(
         pendingRef.current = Math.max(0, pendingRef.current - 1);
         // A stale request must not touch state, the timer or a newer snapshot.
         if (!mountedRef.current || seq !== requestSeqRef.current) return;
+        // Even a failed first fetch settles loading, so the UI never shows
+        // "Loading…" forever next to an error banner.
+        setIsLoading(false);
         clearTimer();
         if (document.visibilityState === 'visible') {
           timerRef.current = setTimeout(() => {
@@ -89,5 +93,5 @@ export function usePolledResource<T>(
     };
   }, [clearTimer]);
 
-  return { data, error, loading: data === null, refresh };
+  return { data, error, isLoading, loading: isLoading, refresh };
 }

@@ -34,7 +34,7 @@ function roleBadgeClass(role: Role): string {
 }
 
 export function Layout() {
-  const { user, logout } = useAuth();
+  const { user, logout, authError, retryAuth } = useAuth();
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
   const items = navItemsFor(user?.role);
@@ -147,6 +147,26 @@ export function Layout() {
           </div>
         )}
       </header>
+
+      {authError && (
+        <div
+          role="alert"
+          data-testid="auth-error"
+          className="mx-auto mt-4 flex max-w-7xl flex-wrap items-center gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 sm:px-6"
+        >
+          <span>
+            Session check unavailable: {authError} Your session has been kept.
+          </span>
+          <button
+            type="button"
+            className="btn-secondary ml-auto px-3 py-1 text-xs"
+            onClick={retryAuth}
+            data-testid="auth-retry"
+          >
+            Retry
+          </button>
+        </div>
+      )}
 
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
         <Outlet />

@@ -158,6 +158,25 @@ export function DashboardPage() {
                 </BarChart>
               </ResponsiveContainer>
             </div>
+            <table className="sr-only" data-testid="occupancy-a11y-table">
+              <caption>Seven-day occupancy history</caption>
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Occupied</th>
+                  <th>Free</th>
+                </tr>
+              </thead>
+              <tbody>
+                {dashboard.history.map((point) => (
+                  <tr key={point.date}>
+                    <td>{point.date}</td>
+                    <td>{point.occupied}</td>
+                    <td>{point.free}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
             <div className="mt-3 flex flex-wrap gap-1.5">
               {dashboard.history.map((point) => (
                 <span

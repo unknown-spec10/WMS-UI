@@ -81,10 +81,12 @@ feedback. All credentials come from the environment.
 
 ## Application notes
 
-- Tokens live in `localStorage`; `/api/auth/me/` hydrates the user on boot.
-  Concurrent 401s share one in-flight refresh request, then a clean sign-out if
-  that refresh fails. Window focus silently revalidates the live DB user at most
-  once every 10 s so role changes and revocations reach navigation promptly.
+- Tokens live in `localStorage`; a cached user without either token is discarded
+  on boot. `/api/auth/me/` hydrates the user on boot and on window focus (at most
+  once every 10 s), with a generation guard so a stale response cannot repopulate
+  state after logout. Concurrent 401s share one refresh request. Only definitive
+  401 (after refresh fails) or 403 end the session; network errors, timeouts and
+  5xx responses keep the session and show a non-destructive banner with Retry.
 - Requests time out after 60 s; a request still pending after 3 s shows a subtle
   `Waking up server…` pill for free-tier cold starts.
 - The warehouse map polls every 3 s and the auditor dashboard every 4 s, both
@@ -92,7 +94,9 @@ feedback. All credentials come from the environment.
   newer snapshot), hidden-tab pausing, and immediate refresh on visibility.
 - Modals hold their own state, so polling never closes them or overwrites form
   input. A cell unloaded elsewhere shows an inline stale banner while the modal
-  is open. All dialogs support `Escape` to close and focus their first control.
+  is open. All dialogs support `Escape` to close, focus their first control,
+  restore focus on close, and contain Tab navigation. Failed password resets keep
+  the dialog open with the error and typed value intact.
 - The destination picker disables occupied cells and reports when all 24 are
   full. Chart dates render as `MM-DD` on small screens while tooltips keep the
   full `YYYY-MM-DD`.

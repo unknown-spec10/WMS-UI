@@ -34,6 +34,13 @@ export function UsersPage() {
 
   const [resetTarget, setResetTarget] = useState<UserPayload | null>(null);
   const [newPassword, setNewPassword] = useState('');
+  const [resetError, setResetError] = useState<string | null>(null);
+
+  const closeResetDialog = () => {
+    setResetTarget(null);
+    setResetError(null);
+    setNewPassword('');
+  };
 
   const createDialogRef = useDialogA11y<HTMLFormElement>(
     () => setCreateOpen(false),
@@ -41,7 +48,7 @@ export function UsersPage() {
     createOpen,
   );
   const resetDialogRef = useDialogA11y<HTMLFormElement>(
-    () => setResetTarget(null),
+    closeResetDialog,
     'input',
     Boolean(resetTarget),
   );
@@ -89,13 +96,20 @@ export function UsersPage() {
   const handleResetPassword = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!resetTarget) return;
-    await runAction(
-      resetTarget.id,
-      () => updateUser(resetTarget.id, { password: newPassword }),
-      `Password reset for ${resetTarget.username}.`,
-    );
-    setResetTarget(null);
-    setNewPassword('');
+    const target = resetTarget;
+    setResetError(null);
+    setBusyId(target.id);
+    try {
+      await updateUser(target.id, { password: newPassword });
+      await load();
+      setBanner(`Password reset for ${target.username}.`);
+      closeResetDialog();
+    } catch (caught) {
+      // Keep the dialog and the typed value so the admin can correct it.
+      setResetError(errorMessage(caught));
+    } finally {
+      setBusyId(null);
+    }
   };
 
   return (
@@ -204,6 +218,7 @@ export function UsersPage() {
                           className="btn-secondary px-2.5 py-1 text-xs"
                           onClick={() => {
                             setResetTarget(target);
+                            setResetError(null);
                             setNewPassword('');
                           }}
                           disabled={busyId === target.id}
@@ -360,16 +375,28 @@ export function UsersPage() {
                 type="password"
                 className="input"
                 value={newPassword}
-                onChange={(event) => setNewPassword(event.target.value)}
+                onChange={(event) => {
+                  setNewPassword(event.target.value);
+                  setResetError(null);
+                }}
                 required
                 data-testid="reset-password-input"
               />
+              {resetError && (
+                <div
+                  className="error-box mt-3"
+                  role="alert"
+                  data-testid="reset-password-error"
+                >
+                  {resetError}
+                </div>
+              )}
             </div>
             <div className="flex justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-4">
               <button
                 type="button"
                 className="btn-secondary"
-                onClick={() => setResetTarget(null)}
+                onClick={closeResetDialog}
               >
                 Cancel
               </button>

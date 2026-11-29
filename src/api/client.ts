@@ -253,19 +253,35 @@ export async function apiFetch<T>(
   try {
     return await performFetch<T>(path, { ...init, headers: finalHeaders });
   } catch (error) {
+    const isApiError = error instanceof ApiError;
     const canRefresh =
-      error instanceof ApiError &&
+      isApiError &&
       error.status === 401 &&
       auth &&
       retryOn401 &&
       !isPublicAuthPath(path);
-    if (!canRefresh) throw error;
 
-    if (await silentRefreshOnce()) {
-      return apiFetch<T>(path, { ...options, retryOn401: false });
+    if (canRefresh) {
+      if (await silentRefreshOnce()) {
+        return apiFetch<T>(path, { ...options, retryOn401: false });
+      }
+      clearAuth();
+      redirectToLogin();
+      throw error;
     }
-    clearAuth();
-    redirectToLogin();
+
+    // A 403 is a definitive authorization failure. Network errors, timeouts
+    // and 5xx responses are deliberately left alone so a cold start or other
+    // transient outage never destroys an otherwise valid session.
+    if (
+      isApiError &&
+      error.status === 403 &&
+      auth &&
+      !isPublicAuthPath(path)
+    ) {
+      clearAuth();
+      redirectToLogin();
+    }
     throw error;
   }
 }

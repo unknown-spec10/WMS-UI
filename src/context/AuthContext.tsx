@@ -4,62 +4,86 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
 import {
+  ApiError,
   clearAuth,
   getAccessToken,
+  getRefreshToken,
   getStoredUser,
   loginRequest,
   setStoredUser,
   setTokens,
 } from '../api/client';
-import { getMe } from '../api/service';
+import { errorMessage, getMe } from '../api/service';
 import type { Role, UserPayload } from '../api/types';
 
 interface AuthContextValue {
   user: UserPayload | null;
   booting: boolean;
+  authError: string | null;
   login: (username: string, password: string) => Promise<void>;
   logout: () => void;
+  retryAuth: () => void;
   can: (...roles: Role[]) => boolean;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<UserPayload | null>(() =>
-    getStoredUser<UserPayload>(),
+function isDefinitiveSessionError(error: unknown): boolean {
+  return (
+    error instanceof ApiError && (error.status === 401 || error.status === 403)
   );
-  const [booting, setBooting] = useState(true);
+}
 
-  useEffect(() => {
-    let alive = true;
-    if (!getAccessToken()) {
-      setBooting(false);
-      return () => {
-        alive = false;
-      };
+export function AuthProvider({ children }: { children: ReactNode }) {
+  // Synchronous cleanup: a cached user with no token at all must never let
+  // ProtectedRoute render protected UI, even for a single frame.
+  const [user, setUser] = useState<UserPayload | null>(() => {
+    const stored = getStoredUser<UserPayload>();
+    if (stored && !getAccessToken() && !getRefreshToken()) {
+      clearAuth();
+      return null;
     }
-    getMe()
-      .then((me) => {
-        if (!alive) return;
-        setUser(me);
-        setStoredUser(me);
-      })
-      .catch(() => {
-        if (!alive) return;
+    return stored;
+  });
+  const [booting, setBooting] = useState(true);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const authGenRef = useRef(0);
+
+  /** Re-read the live DB user; only definitive 401/403 end the session. */
+  const revalidate = useCallback(async () => {
+    if (!getAccessToken()) return;
+    const generation = authGenRef.current;
+    try {
+      const me = await getMe();
+      if (generation !== authGenRef.current) return;
+      setUser(me);
+      setStoredUser(me);
+      setAuthError(null);
+    } catch (caught) {
+      if (generation !== authGenRef.current) return;
+      if (isDefinitiveSessionError(caught)) {
         clearAuth();
         setUser(null);
-      })
-      .finally(() => {
-        if (alive) setBooting(false);
-      });
-    return () => {
-      alive = false;
-    };
+        setAuthError(null);
+      } else {
+        // Network failure, timeout or 5xx: keep tokens and the cached user.
+        setAuthError(errorMessage(caught));
+      }
+    }
   }, []);
+
+  useEffect(() => {
+    if (!getAccessToken()) {
+      setBooting(false);
+      return;
+    }
+    void revalidate().finally(() => setBooting(false));
+  }, [revalidate]);
 
   // Re-read the live DB user when the window regains focus so role changes and
   // access revocations show up in navigation without a manual reload.
@@ -70,30 +94,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const now = Date.now();
       if (now - lastRevalidation < 10_000) return;
       lastRevalidation = now;
-      getMe()
-        .then((me) => {
-          setUser(me);
-          setStoredUser(me);
-        })
-        .catch(() => {
-          clearAuth();
-          setUser(null);
-        });
+      void revalidate();
     };
     window.addEventListener('focus', handleFocus);
     return () => window.removeEventListener('focus', handleFocus);
-  }, []);
+  }, [revalidate]);
 
   const login = useCallback(async (username: string, password: string) => {
     const result = await loginRequest(username, password);
+    authGenRef.current += 1;
     setTokens(result.access, result.refresh);
     setStoredUser(result.user);
     setUser(result.user);
+    setAuthError(null);
   }, []);
 
   const logout = useCallback(() => {
+    authGenRef.current += 1;
     clearAuth();
     setUser(null);
+    setAuthError(null);
   }, []);
 
   const can = useCallback(
@@ -102,8 +122,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo(
-    () => ({ user, booting, login, logout, can }),
-    [user, booting, login, logout, can],
+    () => ({
+      user,
+      booting,
+      authError,
+      login,
+      logout,
+      retryAuth: revalidate,
+      can,
+    }),
+    [user, booting, authError, login, logout, revalidate, can],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
