@@ -10,8 +10,8 @@ and serve an in-memory UI build without starting a server.
 - [Design and engineering decisions](DESIGN.md)
 - [AI workflow and verification](AI_USAGE.md)
 - API setup and contract: see the API repository's `README.md`.
-- Public UI repository: _pending publication_
-- Public API repository: _pending publication_
+- Public UI repository: https://github.com/unknown-spec10/WMS-UI
+- Public API repository: https://github.com/unknown-spec10/WMS
 - Hosted UI: _pending deployment_
 - Hosted API: _pending deployment_
 - Browser login: _pending deployment_
