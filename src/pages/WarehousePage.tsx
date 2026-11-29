@@ -3,30 +3,42 @@ import { LoadPalletModal } from '../components/LoadPalletModal';
 import { PalletDetailModal } from '../components/PalletDetailModal';
 import { useAuth } from '../context/AuthContext';
 import { useWarehousePolling } from '../hooks/useWarehousePolling';
+import { sanitizeWarehouseLocations } from '../api/warehouse';
 import type { LocationStatus, WarehouseLocation } from '../api/types';
 
 const COLUMNS = ['A', 'B', 'C', 'D', 'E'];
 const ROWS = [1, 2, 3, 4, 5];
 
-const statusLabel: Record<LocationStatus, string> = {
+type CellStatus = LocationStatus | 'UNKNOWN';
+
+const statusLabel: Record<CellStatus, string> = {
   FREE: 'Free',
   OCCUPIED: 'Occupied',
   TRANSFER: 'Transfer',
+  UNKNOWN: 'Unknown',
 };
 
-function cellClass(status: LocationStatus): string {
+function isLocationStatus(value: unknown): value is LocationStatus {
+  return value === 'FREE' || value === 'OCCUPIED' || value === 'TRANSFER';
+}
+
+function cellClass(status: CellStatus): string {
   if (status === 'TRANSFER') {
     return 'border-sky-300 bg-sky-50 hover:bg-sky-100';
   }
   if (status === 'OCCUPIED') {
     return 'border-rose-300 bg-rose-50 hover:bg-rose-100';
   }
+  if (status === 'UNKNOWN') {
+    return 'border-slate-300 bg-slate-100';
+  }
   return 'border-emerald-300 bg-emerald-50 hover:bg-emerald-100';
 }
 
-function statusTextClass(status: LocationStatus): string {
+function statusTextClass(status: CellStatus): string {
   if (status === 'TRANSFER') return 'text-sky-700';
   if (status === 'OCCUPIED') return 'text-rose-700';
+  if (status === 'UNKNOWN') return 'text-slate-600';
   return 'text-emerald-700';
 }
 
@@ -42,15 +54,18 @@ export function WarehousePage() {
   const [selection, setSelection] = useState<Selection | null>(null);
   const [banner, setBanner] = useState<string | null>(null);
 
-  const byCode = new Map<string, WarehouseLocation>(
-    data?.locations.map((location) => [location.code, location]) ?? [],
-  );
+  const byCode = new Map<string, WarehouseLocation>();
+  const { locations, valid: validLocationPayload } =
+    sanitizeWarehouseLocations(data?.locations);
+  for (const location of locations) byCode.set(location.code, location);
+  const locationPayloadError = Boolean(data) && !validLocationPayload;
+  const canLoad = canManage && validLocationPayload;
 
-  const handleCellClick = (code: string, status: LocationStatus) => {
-    if (status === 'TRANSFER') return;
+  const handleCellClick = (code: string, status: CellStatus) => {
+    if (status === 'TRANSFER' || status === 'UNKNOWN') return;
     if (status === 'OCCUPIED') {
       setSelection({ code, mode: 'detail' });
-    } else if (canManage) {
+    } else if (canLoad) {
       setSelection({ code, mode: 'load' });
     }
   };
@@ -78,7 +93,10 @@ export function WarehousePage() {
           <button
             type="button"
             className="btn-primary"
-            onClick={() => setSelection({ code: '', mode: 'load' })}
+            onClick={() => {
+              if (canLoad) setSelection({ code: '', mode: 'load' });
+            }}
+            disabled={!canLoad}
             data-testid="load-pallet-button"
           >
             + Load Pallet
@@ -109,6 +127,11 @@ export function WarehousePage() {
           {error}
         </div>
       )}
+      {locationPayloadError && (
+        <div className="error-box" role="alert" data-testid="warehouse-grid-error">
+          Warehouse data is incomplete or invalid: expected exactly 25 unique cells (A1–E5).
+        </div>
+      )}
 
       <section className="card p-4 sm:p-6">
         <div className="mb-5 flex flex-wrap gap-2 sm:gap-3">
@@ -117,7 +140,7 @@ export function WarehousePage() {
               Occupied
             </div>
             <div className="text-xl font-bold text-rose-600" data-testid="summary-occupied">
-              {data?.summary.occupied ?? '—'}
+              {data?.summary?.occupied ?? '—'}
             </div>
           </div>
           <div className="min-w-[7rem] rounded-lg bg-slate-50 px-3 py-2">
@@ -125,7 +148,7 @@ export function WarehousePage() {
               Free
             </div>
             <div className="text-xl font-bold text-emerald-600" data-testid="summary-free">
-              {data?.summary.free ?? '—'}
+              {data?.summary?.free ?? '—'}
             </div>
           </div>
           <div className="min-w-[7rem] rounded-lg bg-slate-50 px-3 py-2">
@@ -133,7 +156,7 @@ export function WarehousePage() {
               Total storage
             </div>
             <div className="text-xl font-bold text-slate-900" data-testid="summary-total">
-              {data?.summary.total_storage ?? 24}
+              {data?.summary?.total_storage ?? 24}
             </div>
           </div>
 
@@ -150,13 +173,33 @@ export function WarehousePage() {
               <span className="h-3 w-3 rounded border border-sky-300 bg-sky-50" />
               Transfer · A1
             </span>
+            {locationPayloadError && (
+              <span className="flex items-center gap-1.5">
+                <span className="h-3 w-3 rounded border border-slate-300 bg-slate-100" />
+                Unknown
+              </span>
+            )}
           </div>
         </div>
 
-        {loading && !data ? (
-          <div className="py-16 text-center text-sm text-slate-500">
-            Loading warehouse map…
-          </div>
+        {!data ? (
+          loading ? (
+            <div className="py-16 text-center text-sm text-slate-500">
+              Loading warehouse map…
+            </div>
+          ) : (
+            <div className="py-12 text-center" data-testid="warehouse-unavailable">
+              <p className="text-sm text-slate-600">Warehouse data is unavailable.</p>
+              <button
+                type="button"
+                className="btn-secondary mt-4"
+                onClick={refresh}
+                data-testid="warehouse-retry"
+              >
+                Retry
+              </button>
+            </div>
+          )
         ) : (
           <div className="overflow-x-auto" data-testid="warehouse-grid">
             <div className="min-w-[320px]">
@@ -176,11 +219,14 @@ export function WarehousePage() {
                     {COLUMNS.map((column) => {
                       const code = `${column}${row}`;
                       const location = byCode.get(code);
-                      const status: LocationStatus = location?.status ?? 'FREE';
+                      const status: CellStatus = isLocationStatus(location?.status)
+                        ? location.status
+                        : 'UNKNOWN';
                       const preview = location?.pallet?.pallet_number;
                       const clickable =
-                        status === 'OCCUPIED' ||
-                        (status === 'FREE' && canManage);
+                        validLocationPayload &&
+                        (status === 'OCCUPIED' ||
+                          (status === 'FREE' && canManage));
                       return (
                         <button
                           key={code}
@@ -222,7 +268,11 @@ export function WarehousePage() {
 
       {selection?.mode === 'load' && (
         <LoadPalletModal
-          locations={data?.locations ?? []}
+          locations={
+            validLocationPayload
+              ? locations.filter((location) => location.location_type === 'STORAGE')
+              : []
+          }
           initialDestination={selection.code || undefined}
           onClose={() => setSelection(null)}
           onLoaded={handleLoaded}

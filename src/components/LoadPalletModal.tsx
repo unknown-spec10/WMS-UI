@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { errorMessage, loadPallet } from '../api/service';
+import { sanitizeStorageLocations } from '../api/warehouse';
 import { useDialogA11y } from '../hooks/useDialogA11y';
 import type { WarehouseLocation } from '../api/types';
 
@@ -20,8 +21,7 @@ interface FormState {
 }
 
 function sortedStorage(locations: WarehouseLocation[]): WarehouseLocation[] {
-  return locations
-    .filter((location) => location.location_type === 'STORAGE')
+  return sanitizeStorageLocations(locations).locations
     .slice()
     .sort((a, b) => {
       if (a.status !== b.status) return a.status === 'FREE' ? -1 : 1;
@@ -62,8 +62,11 @@ export function LoadPalletModal({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const storage = sortedStorage(locations);
-  const allOccupied = storage.length === 0 || storage.every((item) => item.status === 'OCCUPIED');
+  const storagePayload = sanitizeStorageLocations(locations);
+  const storage = sortedStorage(storagePayload.locations);
+  const incomplete = !storagePayload.complete;
+  const allOccupied =
+    !incomplete && storage.length === 24 && storage.every((item) => item.status === 'OCCUPIED');
   const update = (key: keyof FormState, value: string) =>
     setForm((current) => ({ ...current, [key]: value }));
 
@@ -73,6 +76,10 @@ export function LoadPalletModal({
     const quantity = Number(form.quantity);
     if (!Number.isInteger(quantity) || quantity < 1) {
       setError('Quantity must be a whole number of at least 1.');
+      return;
+    }
+    if (incomplete) {
+      setError('Warehouse locations are incomplete or invalid. Loading is unavailable.');
       return;
     }
     if (allOccupied || !form.destination) {
@@ -212,6 +219,15 @@ export function LoadPalletModal({
                 </option>
               ))}
             </select>
+            {incomplete && (
+              <p
+                className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800"
+                role="status"
+                data-testid="incomplete-locations-notice"
+              >
+                Warehouse locations are incomplete or invalid. Loading is unavailable.
+              </p>
+            )}
             {allOccupied && (
               <p
                 className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800"
@@ -240,7 +256,7 @@ export function LoadPalletModal({
           <button
             type="submit"
             className="btn-primary"
-            disabled={busy || allOccupied || !form.destination}
+            disabled={busy || incomplete || allOccupied || !form.destination}
             data-testid="submit-load"
           >
             {busy ? 'Loading…' : 'Load Pallet'}

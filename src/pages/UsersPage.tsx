@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   createUser,
   deleteUser,
@@ -24,8 +24,11 @@ export function UsersPage() {
   const [error, setError] = useState<string | null>(null);
   const [banner, setBanner] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
+  const loadSeqRef = useRef(0);
 
   const [createOpen, setCreateOpen] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const createBusyRef = useRef(false);
   const [newUser, setNewUser] = useState<CreateUserPayload>({
     username: '',
     password: '',
@@ -33,17 +36,24 @@ export function UsersPage() {
   });
 
   const [resetTarget, setResetTarget] = useState<UserPayload | null>(null);
+  const [resetting, setResetting] = useState(false);
+  const resetBusyRef = useRef(false);
   const [newPassword, setNewPassword] = useState('');
   const [resetError, setResetError] = useState<string | null>(null);
 
   const closeResetDialog = () => {
+    if (resetBusyRef.current) return;
     setResetTarget(null);
     setResetError(null);
     setNewPassword('');
   };
 
+  const closeCreateDialog = () => {
+    if (!createBusyRef.current) setCreateOpen(false);
+  };
+
   const createDialogRef = useDialogA11y<HTMLFormElement>(
-    () => setCreateOpen(false),
+    closeCreateDialog,
     'input, select',
     createOpen,
   );
@@ -54,9 +64,13 @@ export function UsersPage() {
   );
 
   const load = useCallback(async () => {
+    const sequence = ++loadSeqRef.current;
     try {
-      setUsers(await listUsers());
+      const nextUsers = await listUsers();
+      if (sequence !== loadSeqRef.current) return;
+      setUsers(nextUsers);
     } catch (caught) {
+      if (sequence !== loadSeqRef.current) return;
       setError(errorMessage(caught));
     }
   }, []);
@@ -81,33 +95,47 @@ export function UsersPage() {
 
   const handleCreate = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (createBusyRef.current) return;
+    createBusyRef.current = true;
+    setCreating(true);
     setError(null);
+    const submittedUser = newUser;
     try {
-      await createUser(newUser);
+      await createUser(submittedUser);
       setCreateOpen(false);
       setNewUser({ username: '', password: '', role: 'TECHNICIAN' });
-      setBanner(`User ${newUser.username} created.`);
+      setBanner(`User ${submittedUser.username} created.`);
       await load();
     } catch (caught) {
       setError(errorMessage(caught));
+    } finally {
+      createBusyRef.current = false;
+      setCreating(false);
     }
   };
 
   const handleResetPassword = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!resetTarget) return;
+    if (resetBusyRef.current || !resetTarget) return;
     const target = resetTarget;
+    const submittedPassword = newPassword;
+    resetBusyRef.current = true;
+    setResetting(true);
     setResetError(null);
     setBusyId(target.id);
     try {
-      await updateUser(target.id, { password: newPassword });
+      await updateUser(target.id, { password: submittedPassword });
       await load();
       setBanner(`Password reset for ${target.username}.`);
+      resetBusyRef.current = false;
+      setResetting(false);
       closeResetDialog();
     } catch (caught) {
       // Keep the dialog and the typed value so the admin can correct it.
       setResetError(errorMessage(caught));
     } finally {
+      resetBusyRef.current = false;
+      setResetting(false);
       setBusyId(null);
     }
   };
@@ -127,6 +155,7 @@ export function UsersPage() {
           type="button"
           className="btn-primary"
           onClick={() => setCreateOpen(true)}
+          disabled={creating}
           data-testid="create-user-button"
         >
           + Create User
@@ -298,6 +327,7 @@ export function UsersPage() {
                   onChange={(event) =>
                     setNewUser((current) => ({ ...current, username: event.target.value }))
                   }
+                  disabled={creating}
                   required
                   data-testid="new-username"
                 />
@@ -312,6 +342,7 @@ export function UsersPage() {
                   onChange={(event) =>
                     setNewUser((current) => ({ ...current, password: event.target.value }))
                   }
+                  disabled={creating}
                   required
                   data-testid="new-password"
                 />
@@ -322,6 +353,7 @@ export function UsersPage() {
                   id="new-role"
                   className="input"
                   value={newUser.role}
+                  disabled={creating}
                   onChange={(event) =>
                     setNewUser((current) => ({
                       ...current,
@@ -340,12 +372,18 @@ export function UsersPage() {
               <button
                 type="button"
                 className="btn-secondary"
-                onClick={() => setCreateOpen(false)}
+                onClick={closeCreateDialog}
+                disabled={creating}
               >
                 Cancel
               </button>
-              <button type="submit" className="btn-primary" data-testid="submit-create-user">
-                Create User
+              <button
+                type="submit"
+                className="btn-primary"
+                disabled={creating}
+                data-testid="submit-create-user"
+              >
+                {creating ? 'Creating…' : 'Create User'}
               </button>
             </div>
           </form>
@@ -379,6 +417,7 @@ export function UsersPage() {
                   setNewPassword(event.target.value);
                   setResetError(null);
                 }}
+                disabled={resetting}
                 required
                 data-testid="reset-password-input"
               />
@@ -397,11 +436,17 @@ export function UsersPage() {
                 type="button"
                 className="btn-secondary"
                 onClick={closeResetDialog}
+                disabled={resetting}
               >
                 Cancel
               </button>
-              <button type="submit" className="btn-primary" data-testid="submit-reset-password">
-                Save password
+              <button
+                type="submit"
+                className="btn-primary"
+                disabled={resetting}
+                data-testid="submit-reset-password"
+              >
+                {resetting ? 'Saving…' : 'Save password'}
               </button>
             </div>
           </form>

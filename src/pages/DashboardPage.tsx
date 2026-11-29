@@ -140,7 +140,13 @@ export function DashboardPage() {
                 </p>
               </div>
             </div>
-            <div className="h-64 w-full sm:h-80" data-testid="occupancy-chart">
+            <div
+              className="h-64 w-full sm:h-80"
+              role="img"
+              aria-label="Seven-day occupancy history"
+              aria-describedby="occupancy-a11y-caption"
+              data-testid="occupancy-chart"
+            >
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={dashboard.history} margin={{ top: 16, right: 8, left: -16, bottom: 4 }}>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} />
@@ -159,7 +165,7 @@ export function DashboardPage() {
               </ResponsiveContainer>
             </div>
             <table className="sr-only" data-testid="occupancy-a11y-table">
-              <caption>Seven-day occupancy history</caption>
+              <caption id="occupancy-a11y-caption">Seven-day occupancy history</caption>
               <thead>
                 <tr>
                   <th>Date</th>

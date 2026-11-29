@@ -10,6 +10,7 @@ import {
 } from 'react';
 import {
   ApiError,
+  advanceAuthSessionEpoch,
   clearAuth,
   getAccessToken,
   getRefreshToken,
@@ -53,20 +54,36 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [booting, setBooting] = useState(true);
   const [authError, setAuthError] = useState<string | null>(null);
   const authGenRef = useRef(0);
+  const revalidationSeqRef = useRef(0);
 
   /** Re-read the live DB user; only definitive 401/403 end the session. */
   const revalidate = useCallback(async () => {
     if (!getAccessToken()) return;
     const generation = authGenRef.current;
+    const requestSeq = ++revalidationSeqRef.current;
+    const isCurrentSession = () =>
+      generation === authGenRef.current && requestSeq === revalidationSeqRef.current;
+    const hasSessionToken = () => Boolean(getAccessToken() || getRefreshToken());
+
     try {
       const me = await getMe();
-      if (generation !== authGenRef.current) return;
+      if (!isCurrentSession()) return;
+      if (!hasSessionToken()) {
+        clearAuth();
+        setUser(null);
+        setAuthError(null);
+        return;
+      }
       setUser(me);
       setStoredUser(me);
       setAuthError(null);
     } catch (caught) {
-      if (generation !== authGenRef.current) return;
-      if (isDefinitiveSessionError(caught)) {
+      if (!isCurrentSession()) return;
+      if (!hasSessionToken()) {
+        clearAuth();
+        setUser(null);
+        setAuthError(null);
+      } else if (isDefinitiveSessionError(caught)) {
         clearAuth();
         setUser(null);
         setAuthError(null);
@@ -103,6 +120,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const login = useCallback(async (username: string, password: string) => {
     const result = await loginRequest(username, password);
     authGenRef.current += 1;
+    advanceAuthSessionEpoch();
     setTokens(result.access, result.refresh);
     setStoredUser(result.user);
     setUser(result.user);
@@ -111,6 +129,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(() => {
     authGenRef.current += 1;
+    advanceAuthSessionEpoch();
     clearAuth();
     setUser(null);
     setAuthError(null);

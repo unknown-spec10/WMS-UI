@@ -1,21 +1,25 @@
 import { expect, type APIRequestContext, type Locator, type Page } from '@playwright/test';
+import { loadEnv } from 'vite';
 import type {
   DashboardResponse,
   UserPayload,
   WarehouseResponse,
 } from '../src/api/types';
 
+// Mirrors vite.config.ts name precedence and .env loading. loadEnv also keeps
+// real process.env values ahead of values with the same name from disk.
+const testEnv = loadEnv('test', process.cwd(), '');
+
 export function requireEnv(name: string): string {
-  const value = (process.env[name] || '').trim();
+  const value = (testEnv[name] || '').trim();
   if (!value) throw new Error(`Missing required environment variable: ${name}`);
   return value;
 }
 
-// Mirrors vite.config.ts resolution order exactly.
 export const API_BASE_URL = (
-  process.env.VITE_API_BASE_URL ||
-  process.env.REACT_APP_API_BASE_URL ||
-  process.env.API_BASE_URL ||
+  testEnv.VITE_API_BASE_URL ||
+  testEnv.REACT_APP_API_BASE_URL ||
+  testEnv.API_BASE_URL ||
   'http://127.0.0.1:8000'
 ).replace(/\/+$/, '');
 

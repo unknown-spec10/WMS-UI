@@ -15,6 +15,15 @@ const USER_KEY = 'wms.user';
 const REQUEST_TIMEOUT_MS = 60_000;
 const COLD_START_HINT_MS = 3_000;
 
+// Monotonic across logins/logouts. Requests and refreshes capture the epoch
+// before they start so work belonging to account A cannot mutate account B.
+let authSessionEpoch = 0;
+
+export function advanceAuthSessionEpoch(): number {
+  authSessionEpoch += 1;
+  return authSessionEpoch;
+}
+
 export class ApiError extends Error {
   readonly status: number;
   readonly payload: unknown;
@@ -202,32 +211,62 @@ async function performFetch<T>(
 
 // A burst of 401s must produce exactly one refresh request. All callers await
 // this same promise, so a slow refresh cannot cause false sign-outs elsewhere.
-let inFlightRefresh: Promise<string | null> | null = null;
+interface RefreshResult {
+  access: string | null;
+  currentSession: boolean;
+}
 
-function silentRefreshOnce(): Promise<string | null> {
-  if (inFlightRefresh) return inFlightRefresh;
-  const refresh = getRefreshToken();
-  if (!refresh) return Promise.resolve(null);
+interface InFlightRefresh {
+  epoch: number;
+  refreshToken: string;
+  promise: Promise<RefreshResult>;
+}
 
-  inFlightRefresh = (async () => {
+let inFlightRefresh: InFlightRefresh | null = null;
+
+function silentRefreshOnce(
+  epoch: number,
+  refreshToken: string,
+): Promise<RefreshResult> {
+  const isCurrentSession = () =>
+    epoch === authSessionEpoch && getRefreshToken() === refreshToken;
+
+  if (!isCurrentSession()) {
+    return Promise.resolve({ access: null, currentSession: false });
+  }
+  if (
+    inFlightRefresh?.epoch === epoch &&
+    inFlightRefresh.refreshToken === refreshToken
+  ) {
+    return inFlightRefresh.promise;
+  }
+
+  const promise = (async (): Promise<RefreshResult> => {
     try {
       const result = await performFetch<{ access: string }>(
         '/api/auth/refresh/',
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ refresh }),
+          body: JSON.stringify({ refresh: refreshToken }),
         },
       );
+      if (!isCurrentSession()) return { access: null, currentSession: false };
       setTokens(result.access);
-      return result.access;
+      return { access: result.access, currentSession: true };
     } catch {
-      return null;
+      return { access: null, currentSession: isCurrentSession() };
     } finally {
-      inFlightRefresh = null;
+      if (
+        inFlightRefresh?.epoch === epoch &&
+        inFlightRefresh.refreshToken === refreshToken
+      ) {
+        inFlightRefresh = null;
+      }
     }
   })();
-  return inFlightRefresh;
+  inFlightRefresh = { epoch, refreshToken, promise };
+  return promise;
 }
 
 function redirectToLogin(): void {
@@ -241,6 +280,8 @@ export async function apiFetch<T>(
   options: RequestOptions = {},
 ): Promise<T> {
   const { auth = true, retryOn401 = true, headers, ...init } = options;
+  const requestEpoch = authSessionEpoch;
+  const requestRefreshToken = auth ? getRefreshToken() : null;
   const finalHeaders = new Headers(headers);
   if (init.body && !finalHeaders.has('Content-Type')) {
     finalHeaders.set('Content-Type', 'application/json');
@@ -253,6 +294,10 @@ export async function apiFetch<T>(
   try {
     return await performFetch<T>(path, { ...init, headers: finalHeaders });
   } catch (error) {
+    // A response that arrives after logout/login belongs to the old account.
+    // It must not refresh, clear tokens, or redirect the new session.
+    if (requestEpoch !== authSessionEpoch) throw error;
+
     const isApiError = error instanceof ApiError;
     const canRefresh =
       isApiError &&
@@ -262,7 +307,16 @@ export async function apiFetch<T>(
       !isPublicAuthPath(path);
 
     if (canRefresh) {
-      if (await silentRefreshOnce()) {
+      if (!requestRefreshToken) {
+        clearAuth();
+        redirectToLogin();
+        throw error;
+      }
+      const refreshed = await silentRefreshOnce(requestEpoch, requestRefreshToken);
+      if (!refreshed.currentSession || requestEpoch !== authSessionEpoch) {
+        throw error;
+      }
+      if (refreshed.access) {
         return apiFetch<T>(path, { ...options, retryOn401: false });
       }
       clearAuth();
