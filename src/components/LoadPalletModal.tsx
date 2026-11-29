@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { errorMessage, loadPallet } from '../api/service';
+import { useDialogA11y } from '../hooks/useDialogA11y';
 import type { WarehouseLocation } from '../api/types';
 
 interface Props {
@@ -35,23 +36,34 @@ export function LoadPalletModal({
   onLoaded,
   onRefresh,
 }: Props) {
+  const dialogRef = useDialogA11y<HTMLFormElement>(
+    onClose,
+    'input:not([type="hidden"]), select, textarea',
+  );
+
   // Initialised once and never re-synced from polling data: typing stays intact
   // while the map refreshes in the background every three seconds.
   const [form, setForm] = useState<FormState>(() => {
     const storage = sortedStorage(locations);
     const firstFree = storage.find((item) => item.status === 'FREE');
+    const preselected =
+      initialDestination &&
+      storage.find((item) => item.code === initialDestination)?.status === 'FREE'
+        ? initialDestination
+        : undefined;
     return {
       pallet_number: '',
       barcode: '',
       product_name: '',
       quantity: '1',
-      destination: initialDestination || firstFree?.code || storage[0]?.code || '',
+      destination: preselected || firstFree?.code || '',
     };
   });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const storage = sortedStorage(locations);
+  const allOccupied = storage.length === 0 || storage.every((item) => item.status === 'OCCUPIED');
   const update = (key: keyof FormState, value: string) =>
     setForm((current) => ({ ...current, [key]: value }));
 
@@ -61,6 +73,10 @@ export function LoadPalletModal({
     const quantity = Number(form.quantity);
     if (!Number.isInteger(quantity) || quantity < 1) {
       setError('Quantity must be a whole number of at least 1.');
+      return;
+    }
+    if (allOccupied || !form.destination) {
+      setError('All 24 storage locations are currently occupied');
       return;
     }
     setBusy(true);
@@ -91,6 +107,7 @@ export function LoadPalletModal({
       }}
     >
       <form
+        ref={dialogRef}
         onSubmit={handleSubmit}
         role="dialog"
         aria-modal="true"
@@ -186,11 +203,24 @@ export function LoadPalletModal({
               data-testid="destination"
             >
               {storage.map((location) => (
-                <option key={location.code} value={location.code}>
+                <option
+                  key={location.code}
+                  value={location.code}
+                  disabled={location.status === 'OCCUPIED'}
+                >
                   {location.code} — {location.status === 'FREE' ? 'Free' : 'Occupied'}
                 </option>
               ))}
             </select>
+            {allOccupied && (
+              <p
+                className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800"
+                role="status"
+                data-testid="all-occupied-notice"
+              >
+                All 24 storage locations are currently occupied
+              </p>
+            )}
             <p className="mt-1 text-xs text-slate-400">
               Transfer point A1 is not a valid storage destination.
             </p>
@@ -210,7 +240,7 @@ export function LoadPalletModal({
           <button
             type="submit"
             className="btn-primary"
-            disabled={busy}
+            disabled={busy || allOccupied || !form.destination}
             data-testid="submit-load"
           >
             {busy ? 'Loading…' : 'Load Pallet'}

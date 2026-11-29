@@ -61,6 +61,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  // Re-read the live DB user when the window regains focus so role changes and
+  // access revocations show up in navigation without a manual reload.
+  useEffect(() => {
+    let lastRevalidation = 0;
+    const handleFocus = () => {
+      if (!getAccessToken()) return;
+      const now = Date.now();
+      if (now - lastRevalidation < 10_000) return;
+      lastRevalidation = now;
+      getMe()
+        .then((me) => {
+          setUser(me);
+          setStoredUser(me);
+        })
+        .catch(() => {
+          clearAuth();
+          setUser(null);
+        });
+    };
+    window.addEventListener('focus', handleFocus);
+    return () => window.removeEventListener('focus', handleFocus);
+  }, []);
+
   const login = useCallback(async (username: string, password: string) => {
     const result = await loginRequest(username, password);
     setTokens(result.access, result.refresh);

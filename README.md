@@ -81,15 +81,23 @@ feedback. All credentials come from the environment.
 
 ## Application notes
 
-- Tokens live in `localStorage`; `/api/auth/me/` hydrates the user on boot. A
-  401 triggers exactly one silent refresh, then a clean sign-out if that fails.
+- Tokens live in `localStorage`; `/api/auth/me/` hydrates the user on boot.
+  Concurrent 401s share one in-flight refresh request, then a clean sign-out if
+  that refresh fails. Window focus silently revalidates the live DB user at most
+  once every 10 s so role changes and revocations reach navigation promptly.
 - Requests time out after 60 s; a request still pending after 3 s shows a subtle
   `Waking up server…` pill for free-tier cold starts.
-- The warehouse map polls every 3 s using chained timeouts, pauses on hidden
-  tabs, and refreshes immediately on visibility and after load/unload.
+- The warehouse map polls every 3 s and the auditor dashboard every 4 s, both
+  with chained timeouts, sequence guards (a slow old response never overwrites a
+  newer snapshot), hidden-tab pausing, and immediate refresh on visibility.
 - Modals hold their own state, so polling never closes them or overwrites form
   input. A cell unloaded elsewhere shows an inline stale banner while the modal
-  is open.
+  is open. All dialogs support `Escape` to close and focus their first control.
+- The destination picker disables occupied cells and reports when all 24 are
+  full. Chart dates render as `MM-DD` on small screens while tooltips keep the
+  full `YYYY-MM-DD`.
+- `DashboardPage` is lazy-loaded, so Recharts ships in its own chunk instead of
+  the initial bundle.
 - `vercel.json` rewrites all paths to `/index.html` for SPA deep links.
 
 ### Pallet details

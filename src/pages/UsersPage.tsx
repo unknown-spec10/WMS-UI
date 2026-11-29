@@ -7,6 +7,7 @@ import {
   updateUser,
 } from '../api/service';
 import { useAuth } from '../context/AuthContext';
+import { useDialogA11y } from '../hooks/useDialogA11y';
 import type { CreateUserPayload, Role, UserPayload } from '../api/types';
 
 const ROLES: Role[] = ['AUDITOR', 'TECHNICIAN', 'ADMIN'];
@@ -33,6 +34,17 @@ export function UsersPage() {
 
   const [resetTarget, setResetTarget] = useState<UserPayload | null>(null);
   const [newPassword, setNewPassword] = useState('');
+
+  const createDialogRef = useDialogA11y<HTMLFormElement>(
+    () => setCreateOpen(false),
+    'input, select',
+    createOpen,
+  );
+  const resetDialogRef = useDialogA11y<HTMLFormElement>(
+    () => setResetTarget(null),
+    'input',
+    Boolean(resetTarget),
+  );
 
   const load = useCallback(async () => {
     try {
@@ -245,6 +257,7 @@ export function UsersPage() {
       {createOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
           <form
+            ref={createDialogRef}
             onSubmit={handleCreate}
             role="dialog"
             aria-modal="true"
@@ -327,6 +340,7 @@ export function UsersPage() {
       {resetTarget && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
           <form
+            ref={resetDialogRef}
             onSubmit={handleResetPassword}
             role="dialog"
             aria-modal="true"

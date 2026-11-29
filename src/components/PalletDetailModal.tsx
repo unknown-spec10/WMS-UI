@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { errorMessage, unloadPallet } from '../api/service';
+import { useDialogA11y } from '../hooks/useDialogA11y';
 import type { WarehouseLocation, WarehousePallet } from '../api/types';
 
 interface Props {
@@ -48,6 +49,10 @@ export function PalletDetailModal({
   );
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const dialogRef = useDialogA11y<HTMLDivElement>(
+    onClose,
+    '[data-testid="close-modal"]',
+  );
 
   const incomingPallet = location?.pallet;
   useEffect(() => {
@@ -89,6 +94,7 @@ export function PalletDetailModal({
       }}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="pallet-detail-title"

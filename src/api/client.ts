@@ -200,20 +200,34 @@ async function performFetch<T>(
   }
 }
 
-async function trySilentRefresh(): Promise<boolean> {
+// A burst of 401s must produce exactly one refresh request. All callers await
+// this same promise, so a slow refresh cannot cause false sign-outs elsewhere.
+let inFlightRefresh: Promise<string | null> | null = null;
+
+function silentRefreshOnce(): Promise<string | null> {
+  if (inFlightRefresh) return inFlightRefresh;
   const refresh = getRefreshToken();
-  if (!refresh) return false;
-  try {
-    const result = await performFetch<{ access: string }>('/api/auth/refresh/', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ refresh }),
-    });
-    setTokens(result.access);
-    return true;
-  } catch {
-    return false;
-  }
+  if (!refresh) return Promise.resolve(null);
+
+  inFlightRefresh = (async () => {
+    try {
+      const result = await performFetch<{ access: string }>(
+        '/api/auth/refresh/',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ refresh }),
+        },
+      );
+      setTokens(result.access);
+      return result.access;
+    } catch {
+      return null;
+    } finally {
+      inFlightRefresh = null;
+    }
+  })();
+  return inFlightRefresh;
 }
 
 function redirectToLogin(): void {
@@ -247,7 +261,7 @@ export async function apiFetch<T>(
       !isPublicAuthPath(path);
     if (!canRefresh) throw error;
 
-    if (await trySilentRefresh()) {
+    if (await silentRefreshOnce()) {
       return apiFetch<T>(path, { ...options, retryOn401: false });
     }
     clearAuth();

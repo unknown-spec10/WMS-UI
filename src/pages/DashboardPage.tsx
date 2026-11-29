@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Bar,
   BarChart,
@@ -9,8 +9,8 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { errorMessage, getDashboard } from '../api/service';
-import type { DashboardResponse } from '../api/types';
+import { getDashboard } from '../api/service';
+import { usePolledResource } from '../hooks/usePolledResource';
 
 function formatTimestamp(value: string): string {
   const date = new Date(value);
@@ -40,25 +40,21 @@ function KpiCard({
   );
 }
 
-export function DashboardPage() {
-  const [dashboard, setDashboard] = useState<DashboardResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [search, setSearch] = useState('');
+const DASHBOARD_POLL_MS = 4_000;
 
-  useEffect(() => {
-    let alive = true;
-    getDashboard()
-      .then((result) => {
-        if (!alive) return;
-        setDashboard(result);
-      })
-      .catch((caught) => {
-        if (alive) setError(errorMessage(caught));
-      });
-    return () => {
-      alive = false;
-    };
-  }, []);
+/** `YYYY-MM-DD` -> `MM-DD` so all seven ticks fit a 375–390 px viewport. */
+function shortDateTick(value: string): string {
+  return value.length >= 10 ? value.slice(5) : value;
+}
+
+export function DashboardPage() {
+  // Same chained, visibility-aware, sequence-guarded polling as the map so
+  // KPIs, today's live bar, pallets and movements stay current without reload.
+  const { data: dashboard, error, refresh } = usePolledResource(
+    getDashboard,
+    DASHBOARD_POLL_MS,
+  );
+  const [search, setSearch] = useState('');
 
   const filteredPallets = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -78,13 +74,23 @@ export function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-          Auditor Dashboard
-        </h1>
-        <p className="mt-1 text-sm text-slate-500">
-          Current capacity, seven-day occupancy history and stock movement log.
-        </p>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+            Auditor Dashboard
+          </h1>
+          <p className="mt-1 text-sm text-slate-500">
+            Current capacity, seven-day occupancy history and stock movement log.
+          </p>
+        </div>
+        <button
+          type="button"
+          className="btn-secondary"
+          onClick={refresh}
+          data-testid="dashboard-refresh"
+        >
+          Refresh now
+        </button>
       </div>
 
       {error && (
@@ -138,9 +144,14 @@ export function DashboardPage() {
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={dashboard.history} margin={{ top: 16, right: 8, left: -16, bottom: 4 }}>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                  <XAxis dataKey="date" tick={{ fontSize: 10 }} interval={0} />
+                  <XAxis
+                    dataKey="date"
+                    tickFormatter={shortDateTick}
+                    tick={{ fontSize: 10 }}
+                    interval={0}
+                  />
                   <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
-                  <Tooltip />
+                  <Tooltip labelFormatter={(label) => `Date: ${String(label)}`} />
                   <Legend />
                   <Bar dataKey="occupied" stackId="capacity" fill="#e11d48" name="Occupied" />
                   <Bar dataKey="free" stackId="capacity" fill="#10b981" name="Free" />

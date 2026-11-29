@@ -1,11 +1,18 @@
+import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { Layout } from './components/Layout';
 import { LoginPage } from './pages/LoginPage';
 import { WarehousePage } from './pages/WarehousePage';
 import { ShuttlePage } from './pages/ShuttlePage';
-import { DashboardPage } from './pages/DashboardPage';
 import { UsersPage } from './pages/UsersPage';
+
+// Recharts is only needed on this route; keep it out of the initial bundle.
+const DashboardPage = lazy(() =>
+  import('./pages/DashboardPage').then((module) => ({
+    default: module.DashboardPage,
+  })),
+);
 
 export default function App() {
   return (
@@ -24,7 +31,15 @@ export default function App() {
           path="/dashboard"
           element={
             <ProtectedRoute roles={['AUDITOR', 'ADMIN']}>
-              <DashboardPage />
+              <Suspense
+                fallback={
+                  <div className="px-4 py-16 text-center text-sm text-slate-500">
+                    Loading dashboard…
+                  </div>
+                }
+              >
+                <DashboardPage />
+              </Suspense>
             </ProtectedRoute>
           }
         />
