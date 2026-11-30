@@ -161,6 +161,15 @@ test('Vite loads .env with VITE > REACT_APP > API precedence and trims slashes',
   );
 });
 
+test('Vite strips accidental whitespace from API base URLs', () => {
+  const cwd = tempDir('wms-vite-whitespace-');
+  const processEnv = cleanEnv();
+  processEnv.VITE_API_BASE_URL = ' https://wms -api-7fbc.onrender.com/ ';
+  expect(resolvedApiBase(loadConfig(viteConfigPath, cwd, processEnv))).toBe(
+    'https://wms-api-7fbc.onrender.com',
+  );
+});
+
 test('Playwright helpers load the same .env API precedence as Vite', () => {
   const cwd = tempDir('wms-helper-env-');
   fs.writeFileSync(

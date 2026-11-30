@@ -16,7 +16,9 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [react()],
     define: {
-      __API_BASE_URL__: JSON.stringify(resolvedApiBase.replace(/\/+$/, '')),
+      __API_BASE_URL__: JSON.stringify(
+        resolvedApiBase.replace(/\s+/g, '').replace(/\/+$/, ''),
+      ),
     },
   };
 });
