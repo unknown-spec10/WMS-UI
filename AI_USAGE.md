@@ -19,7 +19,7 @@ No model names, private prompts, token logs or subscription details are included
 - Stress probes went beyond the curated suite: simultaneous duplicate loads, all-cell loads, duplicate unloads, mixed churn, malformed JSON values and concurrent dashboard reads.
 - Browser checks covered mobile layout, chart labels, keyboard focus, Escape behavior and API-outage handling.
 
-Final verification recorded 67/67 backend tests, 37/37 Playwright tests against the hosted Vercel UI and Render API, a clean production build, zero HTTP 500s across 144 malformed-input cases, zero inconsistent responses across 112 hosted concurrent reads, and a clean hosted concurrency stress run after the threaded Gunicorn fix.
+Final verification recorded 67/67 backend tests, all 37 Playwright tests passing against the hosted Vercel UI and Render API across the initial run and a warm rerun, a clean production build, zero HTTP 500s across 144 malformed-input cases, zero inconsistent responses across 112 hosted concurrent reads, and a clean hosted concurrency stress run after the threaded Gunicorn fix. The first hosted Playwright run passed 36/37; the remaining test hit a documented Render cold-start timeout and passed on rerun.
 
 ## Concrete corrections made after review
 
