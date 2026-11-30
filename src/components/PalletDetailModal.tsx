@@ -98,7 +98,7 @@ export function PalletDetailModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="pallet-detail-title"
-        className="card w-full max-w-lg overflow-hidden"
+        className="card max-h-[92vh] w-full max-w-lg overflow-y-auto"
         data-testid="pallet-detail-modal"
       >
         <div className="flex items-start justify-between border-b border-slate-200 px-5 py-4">

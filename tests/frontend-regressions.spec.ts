@@ -841,6 +841,123 @@ test('390px map, load dialog and dashboard fit with readable chart ticks', async
   }
 });
 
+test('dialogs remain usable on short mobile landscape screens', async ({ page }) => {
+  await page.setViewportSize({ width: 667, height: 375 });
+  await installMockApp(page);
+  await seedSession(page, admin);
+  const occupiedLocations = completeLocations().map((location) =>
+    location.code === 'B2'
+      ? {
+          ...location,
+          status: 'OCCUPIED' as const,
+          pallet: {
+            id: 1,
+            pallet_number: 'PAL-LANDSCAPE',
+            barcode: 'BC-LANDSCAPE',
+            product_name: 'Landscape test pallet',
+            quantity: 2,
+            loaded_at: '2026-11-30T00:00:00Z',
+          },
+        }
+      : location,
+  );
+  await page.route('http://api.test/api/**', async (route) => {
+    const pathname = new URL(route.request().url()).pathname;
+    if (pathname === '/api/auth/me/') {
+      await route.fulfill({ json: admin });
+    } else if (pathname === '/api/warehouse/') {
+      await route.fulfill({ json: warehousePayload(occupiedLocations) });
+    } else if (pathname === '/api/users/') {
+      await route.fulfill({ json: [admin, targetUser] });
+    } else {
+      await route.fallback();
+    }
+  });
+
+  const expectFits = async (testId: string) => {
+    const dialog = page.getByTestId(testId);
+    await expect(dialog).toBeVisible();
+    const box = await dialog.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.y).toBeGreaterThanOrEqual(0);
+    expect(box!.y + box!.height).toBeLessThanOrEqual(375);
+    const overflowY = await dialog.evaluate(
+      (element) => window.getComputedStyle(element).overflowY,
+    );
+    expect(['auto', 'scroll']).toContain(overflowY);
+  };
+
+  await page.goto(appUrl('/'));
+  await page.getByTestId('location-cell-B2').click();
+  await expectFits('pallet-detail-modal');
+  await page.getByTestId('pallet-detail-modal').getByTestId('close-modal').click();
+
+  await page.getByTestId('load-pallet-button').click();
+  await expectFits('load-pallet-modal');
+  await page.getByTestId('load-pallet-modal').getByTestId('close-modal').click();
+
+  await page.goto(appUrl('/users'));
+  await page.getByTestId('create-user-button').click();
+  await expectFits('create-user-modal');
+});
+
+test('rapid load submits produce one request', async ({ page }) => {
+  await installMockApp(page);
+  await seedSession(page, technician);
+  let releaseLoad!: () => void;
+  let markLoadStarted!: () => void;
+  let loadCount = 0;
+  const loadGate = new Promise<void>((resolve) => {
+    releaseLoad = resolve;
+  });
+  const loadStarted = new Promise<void>((resolve) => {
+    markLoadStarted = resolve;
+  });
+  await page.route('http://api.test/api/**', async (route) => {
+    const pathname = new URL(route.request().url()).pathname;
+    if (pathname === '/api/auth/me/') {
+      await route.fulfill({ json: technician });
+    } else if (pathname === '/api/warehouse/') {
+      await route.fulfill({ json: warehousePayload() });
+    } else if (pathname === '/api/pallets/load/') {
+      loadCount += 1;
+      markLoadStarted();
+      await loadGate;
+      await route.fulfill({
+        status: 201,
+        json: {
+          detail: 'Loaded',
+          location_code: 'B2',
+          pallet: {
+            id: 1,
+            pallet_number: 'PAL-RAPID',
+            barcode: 'BC-RAPID',
+            product_name: 'Rapid test pallet',
+            quantity: 1,
+            location_code: 'B2',
+            loaded_at: '2026-11-30T00:00:00Z',
+          },
+        },
+      });
+    } else {
+      await route.fallback();
+    }
+  });
+
+  await page.goto(appUrl('/'));
+  await page.getByTestId('load-pallet-button').click();
+  await page.getByTestId('pallet-number').fill('PAL-RAPID');
+  await page.getByTestId('barcode').fill('BC-RAPID');
+  await page.getByTestId('product-name').fill('Rapid test pallet');
+  await page.getByTestId('destination').selectOption('B2');
+  await page.getByTestId('submit-load').dblclick();
+  await loadStarted;
+
+  expect(loadCount).toBe(1);
+  releaseLoad();
+  await expect(page.getByTestId('load-pallet-modal')).toBeHidden();
+});
+
 test('a complete all-occupied grid still opens a load dialog with a full notice', async ({
   page,
 }) => {

@@ -306,7 +306,7 @@ export function UsersPage() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="create-user-title"
-            className="card w-full max-w-md"
+            className="card max-h-[92vh] w-full max-w-md overflow-y-auto"
             data-testid="create-user-modal"
           >
             <div className="border-b border-slate-200 px-5 py-4">
@@ -398,7 +398,7 @@ export function UsersPage() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="reset-password-title"
-            className="card w-full max-w-md"
+            className="card max-h-[92vh] w-full max-w-md overflow-y-auto"
             data-testid="reset-password-modal"
           >
             <div className="border-b border-slate-200 px-5 py-4">

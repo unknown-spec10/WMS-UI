@@ -106,6 +106,7 @@ export function Layout() {
             onClick={() => setMenuOpen((open) => !open)}
             aria-label="Toggle navigation menu"
             aria-expanded={menuOpen}
+            aria-controls="mobile-navigation"
             data-testid="mobile-menu-toggle"
           >
             <span className="text-lg">{menuOpen ? '✕' : '☰'}</span>
@@ -113,7 +114,7 @@ export function Layout() {
         </div>
 
         {menuOpen && (
-          <div className="border-t border-slate-200 px-4 pb-4 pt-2 md:hidden">
+          <div id="mobile-navigation" className="border-t border-slate-200 px-4 pb-4 pt-2 md:hidden">
             <nav className="flex flex-col gap-1">
               {items.map((item) => (
                 <NavLink

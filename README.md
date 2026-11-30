@@ -104,8 +104,8 @@ environment.
 
 - `npm run build` — passed (`tsc --noEmit` and Vite production build).
 - Full `npm test` against the hosted Vercel UI and Render API — **37 tests passed across the initial run and warm rerun**. The first run passed 36/37; the remaining cross-session test timed out during a Render cold start and passed when rerun against the warm service. The JSON report contains no skipped tests.
-- Offline regression/config subset — **31 passed, 0 skipped**.
-- Production bundles: main **208.39 kB** (65.18 kB gzip), dashboard **393.01 kB**
+- Offline regression/config subset — **33 passed, 0 skipped**.
+- Production bundles: main **208.52 kB** (65.20 kB gzip), dashboard **393.01 kB**
   (108.26 kB gzip).
 
 ## Application notes
