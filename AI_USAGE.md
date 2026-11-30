@@ -19,7 +19,7 @@ No model names, private prompts, token logs or subscription details are included
 - Stress probes went beyond the curated suite: simultaneous duplicate loads, all-cell loads, duplicate unloads, mixed churn, malformed JSON values and concurrent dashboard reads.
 - Browser checks covered mobile layout, chart labels, keyboard focus, Escape behavior and API-outage handling.
 
-Final verification recorded 67/67 backend tests, 37/37 Playwright tests against the hosted Vercel UI and Render API, a clean production build, zero HTTP 500s across 144 malformed-input cases, and zero inconsistent responses across 664 concurrent map/dashboard samples during mixed write churn.
+Final verification recorded 67/67 backend tests, 37/37 Playwright tests against the hosted Vercel UI and Render API, a clean production build, zero HTTP 500s across 144 malformed-input cases, zero inconsistent responses across 112 hosted concurrent reads, and a clean hosted concurrency stress run after the threaded Gunicorn fix.
 
 ## Concrete corrections made after review
 
@@ -48,7 +48,7 @@ Final verification recorded 67/67 backend tests, 37/37 Playwright tests against 
 
 ## Remaining uncertainty and limitations
 
-- Hosted PostgreSQL behavior, provider pooling and production TLS/proxy settings must be verified in the actual hosting environment.
+- Hosted PostgreSQL was verified with live login, load/unload and concurrency stress; provider pooling and production TLS/proxy settings remain environment-specific.
 - The historical chart uses seeded synthetic snapshots plus live current state; it is not production telemetry.
 - Polling is used instead of WebSockets.
 - JWTs are stored in localStorage; a production system may prefer HttpOnly cookies and refresh rotation.

@@ -91,5 +91,5 @@ If a prior snapshot is absent, a deterministic date-based sample is used so the 
 - Polling was chosen instead of WebSockets to satisfy the five-second requirement with minimal infrastructure.
 - Historical snapshots are seeded sample data; there is no daily cron job yet.
 - The shuttle is database-backed telemetry only.
-- SQLite is supported for evaluation, but hosted PostgreSQL concurrency/isolation still requires environment-specific verification.
+- SQLite is supported for evaluation; hosted PostgreSQL was verified with live concurrency stress, while provider pooling and TLS/proxy settings remain environment-specific.
 - Provider-level HTTPS, HSTS, proxy configuration, backups and uptime monitoring belong to deployment and must be documented with the chosen host.

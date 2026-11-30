@@ -9,7 +9,7 @@ and serve an in-memory UI build without starting a server.
 
 - [Design and engineering decisions](DESIGN.md)
 - [AI workflow and verification](AI_USAGE.md)
-- API setup and contract: see the API repository's `README.md`.
+- API setup and contract: [API repository README](https://github.com/unknown-spec10/WMS#readme).
 - Public UI repository: https://github.com/unknown-spec10/WMS-UI
 - Public API repository: https://github.com/unknown-spec10/WMS
 - Hosted UI: https://wms-ui-mu.vercel.app
@@ -141,7 +141,7 @@ environment.
   containing all seven dates and values.
 - `DashboardPage` is lazy-loaded, so Recharts ships in its own chunk instead of
   the initial bundle.
-- `vercel.json` rewrites all paths to `/index.html` for SPA deep links.
+- `vercel.json` rewrites all paths to `/` for SPA deep links.
 
 ### Pallet details
 
@@ -164,7 +164,7 @@ Hosted passwords are submitted separately and are never stored in this repositor
 
 - Polling is used instead of WebSockets.
 - Historical occupancy is seeded synthetic data plus live current state; there is no daily snapshot cron.
-- Hosted PostgreSQL/provider pooling and production TLS configuration require environment-specific verification.
+- Hosted PostgreSQL was verified with live login, load/unload and concurrency stress; provider pooling and production TLS/proxy settings remain environment-specific.
 - JWTs are stored in localStorage for this demo.
 - Login throttling, backups and monitoring are deferred.
 - Free-tier cold starts and 14-day availability depend on the selected providers.
