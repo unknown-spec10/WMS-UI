@@ -19,7 +19,7 @@ No model names, private prompts, token logs or subscription details are included
 - Stress probes went beyond the curated suite: simultaneous duplicate loads, all-cell loads, duplicate unloads, mixed churn, malformed JSON values and concurrent dashboard reads.
 - Browser checks covered mobile layout, chart labels, keyboard focus, Escape behavior and API-outage handling.
 
-Final local verification recorded 67/67 backend tests, 36/36 Playwright tests, a clean production build, zero HTTP 500s across 144 malformed-input cases, and zero inconsistent responses across 664 concurrent map/dashboard samples during mixed write churn.
+Final verification recorded 67/67 backend tests, 37/37 Playwright tests against the hosted Vercel UI and Render API, a clean production build, zero HTTP 500s across 144 malformed-input cases, and zero inconsistent responses across 664 concurrent map/dashboard samples during mixed write churn.
 
 ## Concrete corrections made after review
 

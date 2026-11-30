@@ -12,9 +12,9 @@ and serve an in-memory UI build without starting a server.
 - API setup and contract: see the API repository's `README.md`.
 - Public UI repository: https://github.com/unknown-spec10/WMS-UI
 - Public API repository: https://github.com/unknown-spec10/WMS
-- Hosted UI: _pending deployment_
-- Hosted API: _pending deployment_
-- Browser login: _pending deployment_
+- Hosted UI: https://wms-ui-mu.vercel.app
+- Hosted API: https://wms-api-7fbc.onrender.com
+- Browser login: https://wms-ui-mu.vercel.app/login
 
 ## Tested runtime
 
@@ -103,8 +103,8 @@ environment.
 ### Recorded verification
 
 - `npm run build` — passed (`tsc --noEmit` and Vite production build).
-- Full `npm test` against a fresh local API/UI — **36 passed, 0 skipped**, with a full JSON report containing 36 expected and 0 unexpected results.
-- Offline regression/config subset — **30 passed, 0 skipped**.
+- Full `npm test` against the hosted Vercel UI and Render API — **37 passed, 0 skipped**, with a full JSON report containing 37 expected and 0 unexpected results.
+- Offline regression/config subset — **31 passed, 0 skipped**.
 - Production bundles: main **208.39 kB** (65.18 kB gzip), dashboard **393.01 kB**
   (108.26 kB gzip).
 
